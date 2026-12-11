@@ -1,4 +1,4 @@
-// ひらがなを かこう v0.2
+// ひらがなを かこう v0.3
 // 3つの段階（① なぞる → ② すこし なぞる → ③ みて かく）で、ひらがなを書く練習をする。
 (() => {
     'use strict';
@@ -158,13 +158,14 @@
         });
         $('ask').textContent = ASK[s];
         $('write-box').dataset.s = String(s);
+        $('clear-btn').hidden = false;
         $('demo-btn').hidden = q.free; $('demo-btn').textContent = s === 1 ? 'おてほん' : 'ヒント';
         $('compare-btn').hidden = $('done-btn').hidden = !q.free;
         setup(true);
     };
     const solved = () => {
         q.done = true; chime();
-        $('compare-btn').hidden = $('done-btn').hidden = true;
+        $('compare-btn').hidden = $('done-btn').hidden = $('clear-btn').hidden = $('demo-btn').hidden = true;
         const last = q.si + 1 >= q.steps.length;
         if (last) finishLetter();
         message(praise(), 'good');
