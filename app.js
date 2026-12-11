@@ -1,4 +1,4 @@
-// ひらがなを かこう v0.1
+// ひらがなを かこう v0.2
 // 3つの段階（① なぞる → ② すこし なぞる → ③ みて かく）で、ひらがなを書く練習をする。
 (() => {
     'use strict';
@@ -122,7 +122,8 @@
         show('play');
         ask();
     };
-    const stepsFor = k => set.flow === 'three' ? [1, 2, 3] : set.flow === 'auto' ? [R(k).s] : [Number(set.flow.slice(3))];
+    let once = 0;
+    const stepsFor = k => once ? [once] : set.flow === 'three' ? [1, 2, 3] : set.flow === 'auto' ? [R(k).s] : [Number(set.flow.slice(3))];
     const drawProgress = () => {
         const box = $('progress'); box.textContent = '';
         queue.forEach((_, i) => { const d = document.createElement('i'); d.className = i < index ? 'done' : i === index ? 'now' : ''; box.appendChild(d); });
@@ -476,7 +477,9 @@
     show('home');
     // アドレスの最後に #start を付けると、すぐに始まる（#settings は設定、#record は記録）
     const open = location.hash.slice(1);
-    if (open === 'start') start();
+    // #start1・#start2・#start3 は、その回だけ段階を決めて始める（設定は変えない）
+    if (/^start[123]$/.test(open)) { once = Number(open.slice(5)); start(); }
+    else if (open === 'start') start();
     else if (open === 'settings') { drawSettings(); show('settings'); }
     else if (open === 'record') { drawRecord(); show('record'); }
 })();
