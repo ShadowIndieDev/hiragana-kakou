@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#fff6e4">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ひらがなを かこう</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@600&display=swap">
+<link rel="stylesheet" href="style.css?v=0.1">
+</head>
+<body>
+<header class="bar">
+    <button id="home-btn" class="bar-btn" hidden>← もどる</button>
+    <div class="brand">ひらがなを かこう</div>
+    <div class="bar-right">
+        <button id="voice-btn" class="bar-btn" aria-pressed="true">🔊 こえ</button>
+        <button id="record-btn" class="bar-btn">きろく</button>
+        <button id="settings-btn" class="bar-btn">設定</button>
+    </div>
+</header>
+
+<main id="home" class="screen">
+    <h1 class="home-title">ひらがなを かこう</h1>
+    <div class="steps-pic" aria-hidden="true">
+        <span class="pill s1">① なぞる</span><span class="arrow">▶</span>
+        <span class="pill s2">② すこし なぞる</span><span class="arrow">▶</span>
+        <span class="pill s3">③ みて かく</span>
+    </div>
+    <button id="start-btn" class="start-btn">✏️ はじめる</button>
+    <div class="round" id="round-box">
+        <div class="round-bar"><i id="round-fill"></i></div>
+        <p id="round-text" class="round-text"></p>
+    </div>
+    <p id="home-note" class="home-note"></p>
+</main>
+
+<main id="play" class="screen" hidden>
+    <div class="progress" id="progress"></div>
+    <div class="steps" id="steps">
+        <span class="pill" data-s="1">① なぞる</span>
+        <span class="pill" data-s="2">② すこし なぞる</span>
+        <span class="pill" data-s="3">③ みて かく</span>
+    </div>
+    <p class="ask" id="ask"></p>
+    <div class="write-wrap">
+        <div class="side">
+            <div class="model-box" id="model-box"><canvas id="model"></canvas><span class="model-tag">てほん</span></div>
+            <button class="pic small" id="pic" aria-label="もういちど きく"></button>
+            <div class="word-line" id="word"></div>
+        </div>
+        <div class="write-box" id="write-box">
+            <canvas id="guide"></canvas>
+            <canvas id="ink"></canvas>
+        </div>
+        <div class="side">
+            <button class="big-btn sub" id="clear-btn">けす</button>
+            <button class="big-btn sub" id="demo-btn">おてほん</button>
+            <button class="big-btn sub" id="compare-btn" hidden>くらべる</button>
+            <button class="big-btn" id="done-btn" hidden>できた</button>
+        </div>
+    </div>
+    <div id="message" class="message" role="status" aria-live="polite"></div>
+    <button id="next-btn" class="big-btn next" hidden>つぎへ ▶</button>
+</main>
+
+<main id="finish" class="screen" hidden>
+    <div class="finish-stars" id="finish-stars"></div>
+    <h1 class="finish-title">できました！</h1>
+    <p class="finish-sub">きょう かいた もじ</p>
+    <div class="today" id="today"></div>
+    <div class="finish-btns">
+        <button class="big-btn" id="again-btn">つづきを する</button>
+        <button class="big-btn sub" id="finish-home">おわる</button>
+    </div>
+</main>
+
+<main id="record" class="screen settings" hidden>
+    <h2>きろく（先生用）</h2>
+    <p class="note">記録は、この端末だけに保存されます。外へは送りません。</p>
+    <p class="round-text" id="rec-round"></p>
+    <div class="legend">
+        <span><b class="badge b1">1</b> なぞる</span>
+        <span><b class="badge b2">2</b> すこし なぞる</span>
+        <span><b class="badge b3">3</b> みて かく</span>
+        <span>⭐ みて かけた</span>
+        <span><i class="dot-done"></i> いまの ひとまわりで かいた</span>
+    </div>
+    <p class="note">文字を押すと、さいごに書いた字と、段階の変更が出ます。</p>
+    <div id="rec-detail" class="rec-detail" hidden></div>
+    <div id="rec-grid" class="rec-grid"></div>
+    <h3>やりなおし</h3>
+    <div class="set-row">
+        <button class="mini" id="reset-round">ひとまわりを はじめから</button>
+        <button class="mini" id="reset-all">記録を ぜんぶ 消す</button>
+    </div>
+    <p class="note" id="reset-note"></p>
+</main>
+
+<main id="settings" class="screen settings" hidden>
+    <h2>設定（先生用）</h2>
+    <p class="note">設定は、この端末だけに保存されます。</p>
+
+    <h3>出す文字</h3>
+    <div class="set-row">
+        <button class="mini" id="kana-all">ぜんぶ えらぶ</button>
+        <button class="mini" id="kana-none">ぜんぶ はずす</button>
+    </div>
+    <div id="kana-grid" class="kana-grid"></div>
+    <p class="note">色の付いた文字だけが出ます。左の「○行」を押すと、その行をまとめて切り替えます。1回出た文字は、えらんだ文字をぜんぶ書き終わるまで出ません。</p>
+
+    <h3>出す順番</h3>
+    <div class="seg" data-key="order">
+        <button data-v="kana">あいうえお順</button><button data-v="easy">画の少ない順</button><button data-v="random">ばらばら</button>
+    </div>
+
+    <h3>1回に書く文字の数</h3>
+    <div class="seg" data-key="count">
+        <button data-v="3">3文字</button><button data-v="5">5文字</button><button data-v="8">8文字</button><button data-v="10">10文字</button>
+    </div>
+
+    <h3>すすめかた</h3>
+    <div class="seg" data-key="flow">
+        <button data-v="auto">文字ごとに だんだん上がる</button><button data-v="three">1文字を 3だんかいで</button><button data-v="fix1">① なぞる だけ</button><button data-v="fix2">② すこし なぞる だけ</button><button data-v="fix3">③ みて かく だけ</button>
+    </div>
+    <p class="note">「文字ごとに だんだん上がる」は、その文字を手助けなしで書けた時に、次に出る時の段階が1つ上がります。段階は「きろく」の画面で文字ごとに変えられます。</p>
+
+    <h3>段階が上がるまでの回数</h3>
+    <div class="seg" data-key="need">
+        <button data-v="1">1回 書けたら</button><button data-v="2">2回 書けたら</button><button data-v="3">3回 書けたら</button>
+    </div>
+
+    <h3>できたの きじゅん</h3>
+    <div class="seg" data-key="level">
+        <button data-v="easy">やさしい</button><button data-v="normal">ふつう</button>
+    </div>
+
+    <h3>③ みて かく：だれが 見るか</h3>
+    <div class="seg" data-key="judge">
+        <button data-v="auto">アプリが 見る</button><button data-v="teacher">先生が 見る</button>
+    </div>
+    <p class="note">「アプリが 見る」は、画数・書き順・線の向き・だいたいの位置を見ます。字の美しさ、とめ・はね・はらいは見られません。「先生が 見る」は、自由に書いて「できた」を押します。</p>
+
+    <h3>線の太さ</h3>
+    <div class="seg" data-key="pen">
+        <button data-v="normal">ふつう</button><button data-v="bold">ふとい</button>
+    </div>
+    <h3>ます目の十字の線</h3>
+    <div class="seg" data-key="cross">
+        <button data-v="on">出す</button><button data-v="off">出さない</button>
+    </div>
+
+    <h3>この教材について</h3>
+    <p class="note">書き順の線は、KanjiVG（https://kanjivg.tagaini.net/ 、Ulrich Apel 氏、CC BY-SA 3.0）のデータを使っています。絵と音声は、生成AI（Google Gemini）で作りました。</p>
+</main>
+
+<script src="data.js?v=0.1"></script>
+<script src="assets.js?v=0.1"></script>
+<script src="strokes.js?v=0.1"></script>
+<script src="app.js?v=0.1"></script>
+</body>
+</html>
