@@ -1,4 +1,4 @@
-// ひらがなを かこう v0.6
+// ひらがなを かこう v0.7
 // 3つの段階（① なぞる → ② すこし なぞる → ③ みて かく）で、ひらがなを書く練習をする。
 (() => {
     'use strict';
@@ -103,6 +103,7 @@
         $('home-btn').hidden = name === 'home';
         $('settings-btn').hidden = $('record-btn').hidden = name !== 'home';
         if (name === 'home') {
+            once = 0;
             $('methods').open = false;
             drawHome();
         }
@@ -116,6 +117,9 @@
     // ---------- ひとまわり ----------
     // 1回出た文字は、えらんだ文字をぜんぶ書き終わるまで出さない。
     const rest = () => items().filter(k => !done.includes(k));
+    // その回だけの選択。未選択なら先生のすすめかたを使う。
+    let once = 0;
+    const methods = document.querySelectorAll('#methods button');
     const drawHome = () => {
         const total = items().length, d = items().filter(k => done.includes(k)).length;
         $('round-box').hidden = $('methods').hidden = !total;
@@ -126,7 +130,14 @@
             const on = b.dataset.subject === set.subject;
             b.setAttribute('aria-pressed', String(on));
         });
-        ['start-btn', 'trace-start', 'copy-start'].forEach(id => { $(id).disabled = !total; });
+        $('start-btn').disabled = !total;
+        if (!total) once = 0;
+        $('chosen-method').textContent = '';
+        methods.forEach(b => {
+            const selected = Number(b.dataset.step) === once;
+            b.setAttribute('aria-pressed', String(selected));
+            if (selected) $('chosen-method').textContent = b.textContent;
+        });
     };
 
     // ---------- 1回の流れ ----------
@@ -142,7 +153,6 @@
         show('play');
         ask();
     };
-    let once = 0;
     const stepsFor = k => once ? [once] : set.flow === 'three' ? [1, 2, 3] : set.flow === 'auto' ? [R(k).s] : [Number(set.flow.slice(3))];
     const drawProgress = () => {
         const box = $('progress'); box.textContent = '';
@@ -405,10 +415,15 @@
     ink.addEventListener('pointerup', up); ink.addEventListener('pointercancel', up);
 
     // ---------- ボタン ----------
-    $('start-btn').onclick = () => { once = 0; tap(); start(); };
-    $('trace-start').onclick = () => { once = 1; tap(); start(); };
-    $('copy-start').onclick = () => { once = 3; tap(); start(); };
-    document.querySelectorAll('#subject-choice button').forEach(b => { b.onclick = () => { set.subject = b.dataset.subject; once = 0; save(); drawHome(); }; });
+    $('start-btn').onclick = () => { tap(); start(); };
+    methods.forEach(b => {
+        b.onclick = () => {
+            const step = Number(b.dataset.step);
+            once = once === step ? 0 : step;
+            drawHome();
+        };
+    });
+    document.querySelectorAll('#subject-choice button').forEach(b => { b.onclick = () => { set.subject = b.dataset.subject; save(); drawHome(); }; });
     $('home-btn').onclick = () => { stopVoice(); show('home'); };
     $('settings-btn').onclick = () => { drawSettings(); show('settings'); };
     $('record-btn').onclick = () => { selected = ''; drawRecord(); show('record'); };
