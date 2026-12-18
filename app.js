@@ -1,4 +1,4 @@
-// ひらがなを かこう v0.5
+// ひらがなを かこう v0.6
 // 3つの段階（① なぞる → ② すこし なぞる → ③ みて かく）で、ひらがなを書く練習をする。
 (() => {
     'use strict';
@@ -102,7 +102,10 @@
         screens.forEach(s => { $(s).hidden = s !== name; });
         $('home-btn').hidden = name === 'home';
         $('settings-btn').hidden = $('record-btn').hidden = name !== 'home';
-        if (name === 'home') drawHome();
+        if (name === 'home') {
+            $('methods').open = false;
+            drawHome();
+        }
         window.scrollTo(0, 0);
     };
     const message = (text, kind) => { const m = $('message'); m.textContent = text || ''; m.className = 'message' + (kind ? ' ' + kind : ''); };
@@ -115,12 +118,13 @@
     const rest = () => items().filter(k => !done.includes(k));
     const drawHome = () => {
         const total = items().length, d = items().filter(k => done.includes(k)).length;
+        $('round-box').hidden = $('methods').hidden = !total;
         $('round-fill').style.width = total ? (100 * d / total) + '%' : '0';
         $('round-text').textContent = total ? currentRound() + 'まわりめ： ' + d + ' / ' + total + (set.subject === 'numbers' ? ' こ かいたよ' : ' もじ かいたよ') : '';
         $('home-note').textContent = total ? '' : '設定で、出す' + (set.subject === 'numbers' ? '数字' : '文字') + 'を えらんでください。';
         document.querySelectorAll('#subject-choice button').forEach(b => {
             const on = b.dataset.subject === set.subject;
-            b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+            b.setAttribute('aria-pressed', String(on));
         });
         ['start-btn', 'trace-start', 'copy-start'].forEach(id => { $(id).disabled = !total; });
     };
@@ -460,7 +464,8 @@
         });
         const numbers = $('number-grid'); numbers.textContent = '';
         NUMBERS.forEach(k => {
-            const b = document.createElement('button'); b.className = 'kana-btn' + (set.numbers.includes(k) ? ' on' : ''); b.textContent = k;
+            const b = document.createElement('button'); b.className = 'number-btn';
+            const label = document.createElement('span'); label.textContent = k; b.appendChild(label);
             b.setAttribute('aria-pressed', String(set.numbers.includes(k)));
             b.onclick = () => { set.numbers = set.numbers.includes(k) ? set.numbers.filter(x => x !== k) : set.numbers.concat(k); fix(); };
             numbers.appendChild(b);

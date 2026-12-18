@@ -12,12 +12,12 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ひらがなを かこう</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@600&display=swap">
-<link rel="stylesheet" href="style.css?v=0.5">
+<link rel="stylesheet" href="style.css?v=0.6">
 </head>
 <body>
 <header class="bar">
     <button id="home-btn" class="bar-btn" hidden>← もどる</button>
-    <div class="brand">ひらがなを かこう</div>
+    <h1 class="brand">ひらがなを かこう</h1>
     <div class="bar-right">
         <button id="voice-btn" class="bar-btn" aria-pressed="true">🔊 こえ</button>
         <button id="record-btn" class="bar-btn">きろく</button>
@@ -26,27 +26,23 @@
 </header>
 
 <main id="home" class="screen">
-    <h1 class="home-title">ひらがなを かこう</h1>
     <div id="subject-choice" class="subject-choice" role="group" aria-label="れんしゅうするもの">
-        <button data-subject="kana" aria-pressed="true">ひらがな</button>
-        <button data-subject="numbers" aria-pressed="false">すうじ 1〜31</button>
-    </div>
-    <div class="steps-pic" aria-hidden="true">
-        <span class="pill s1">① なぞる</span><span class="arrow">▶</span>
-        <span class="pill s2">② すこし なぞる</span><span class="arrow">▶</span>
-        <span class="pill s3">③ みて かく</span>
+        <button data-subject="kana" aria-pressed="true"><span aria-hidden="true">あ</span>ひらがな</button>
+        <button data-subject="numbers" aria-pressed="false"><span aria-hidden="true">12</span>すうじ</button>
     </div>
     <button id="start-btn" class="start-btn">✏️ はじめる</button>
-    <div class="quick-starts" role="group" aria-label="やりかたを えらんで はじめる">
-        <button id="trace-start" class="big-btn sub">なぞる</button>
-        <button id="copy-start" class="big-btn copy">みて かく</button>
-    </div>
-    <p class="mode-note">「みて かく」は、てほんを みて うつす れんしゅうです。</p>
+    <p id="home-note" class="home-note" role="status"></p>
+    <details id="methods">
+        <summary>やりかたを えらぶ</summary>
+        <div class="quick-starts" role="group" aria-label="やりかたを えらんで はじめる">
+            <button id="trace-start" class="big-btn sub">なぞる</button>
+            <button id="copy-start" class="big-btn copy">みて かく</button>
+        </div>
+    </details>
     <div class="round" id="round-box">
         <div class="round-bar"><i id="round-fill"></i></div>
         <p id="round-text" class="round-text"></p>
     </div>
-    <p id="home-note" class="home-note"></p>
 </main>
 
 <main id="play" class="screen" hidden>
@@ -159,7 +155,7 @@
         <button data-v="auto">文字ごとに だんだん上がる</button><button data-v="three">1文字を 3だんかいで</button><button data-v="fix1">① なぞる だけ</button><button data-v="fix2">② すこし なぞる だけ</button><button data-v="fix3">③ みて かく だけ</button>
     </div>
     <p class="note">「文字ごとに だんだん上がる」は、その文字を手助けなしで書けた時に、次に出る時の段階が1つ上がります。段階は「きろく」の画面で文字ごとに変えられます。</p>
-    <p class="note">ホームの「なぞる」「みて かく」は、その回だけ段階を固定して始めます。すすめかたの設定と、各文字・数字の段階は変えません。数字も3段階すべてに対応しています。</p>
+    <p class="note">ホームの「やりかたを えらぶ」から「なぞる」「みて かく」を押すと、その回だけ段階を固定して始めます。すすめかたの設定と、各文字・数字の段階は変えません。</p>
 
     <h3>段階が上がるまでの回数</h3>
     <div class="seg" data-key="need">
@@ -189,13 +185,13 @@
 
     <h3>この教材について</h3>
     <p class="note">ひらがなの書き順の線は、KanjiVG（https://kanjivg.tagaini.net/ 、Ulrich Apel 氏、CC BY-SA 3.0）のデータを使っています。数字の線はこの教材用に作成しました。絵と音声は、生成AI（Google Gemini）で作りました。数字の読み上げは端末の音声機能を使います。</p>
-    <p class="note">v0.5　「みて かく」の手本を大きくしました。</p>
+    <p class="note">v0.6　ホームを整理し、数字をボタンの中央にそろえました。</p>
 </main>
 
 <script src="data.js?v=0.4"></script>
 <script src="assets.js?v=0.4"></script>
 <script src="strokes.js?v=0.4"></script>
 <script src="numbers.js?v=0.4"></script>
-<script src="app.js?v=0.5"></script>
+<script src="app.js?v=0.6"></script>
 </body>
 </html>
