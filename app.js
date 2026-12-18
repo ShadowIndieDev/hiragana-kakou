@@ -1,5 +1,5 @@
-// ひらがなを かこう v0.7
-// 3つの段階（① なぞる → ② すこし なぞる → ③ みて かく）で、ひらがなを書く練習をする。
+// ひらがなを かこう v0.8
+// ホームで「なぞる」「みて かく」を選び、ひらがなと数字を練習する。
 (() => {
     'use strict';
     const $ = id => document.getElementById(id);
@@ -16,12 +16,18 @@
 
     // ---------- 保存（この端末だけ） ----------
     // set＝設定、rec＝文字ごとの記録、done＝今のひとまわりで書いた文字、round＝何まわり目か
-    const defaults = { subject: 'kana', kana: ROWS[0].slice(), numbers: NUMBERS.slice(), order: 'kana', count: '5', flow: 'auto', need: '1', level: 'easy', judge: 'auto', pen: 'normal', cross: 'on', voice: true };
+    const defaults = { subject: 'kana', kana: ROWS[0].slice(), numbers: NUMBERS.slice(), order: 'kana', count: '5', method: 1, level: 'easy', judge: 'auto', pen: 'normal', cross: 'on', voice: true };
     let set = Object.assign({}, defaults), rec = {}, done = [], round = 1, numberRound = 1;
     try {
         const s = JSON.parse(localStorage.getItem(KEY) || 'null');
         if (s && typeof s === 'object') {
-            if (s.set && typeof s.set === 'object') set = Object.assign(set, s.set);
+            if (s.set && typeof s.set === 'object') {
+                Object.assign(set, s.set);
+                // 旧版の視写固定は引き継ぐ。それ以外の旧設定は「なぞる」から。
+                if (s.set.method == null && s.set.flow === 'fix3') set.method = 3;
+                delete set.flow;
+                delete set.need;
+            }
             if (s.rec && typeof s.rec === 'object') rec = s.rec;
             if (Array.isArray(s.done)) done = s.done;
             if (Number(s.round) > 0) round = Number(s.round);
@@ -33,9 +39,12 @@
     if (!Array.isArray(set.numbers)) set.numbers = NUMBERS.slice();
     set.numbers = NUMBERS.filter(k => set.numbers.includes(k));
     if (set.subject !== 'numbers') set.subject = 'kana';
+    if (set.order !== 'random') set.order = 'kana';
+    const methods = document.querySelectorAll('#methods button');
+    if (set.method !== 3) set.method = 1;
     done = done.filter(k => ALL.includes(k));
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ set, rec, done, round, numberRound })); } catch (e) { /* 保存できなくても続ける */ } };
-    const R = k => { if (!rec[k] || typeof rec[k] !== 'object') rec[k] = { s: 1, c: 0, n: 0, star: false }; const r = rec[k]; r.s = Math.min(3, Math.max(1, Number(r.s) || 1)); return r; };
+    const R = k => { if (!rec[k] || typeof rec[k] !== 'object') rec[k] = { n: 0, star: false }; return rec[k]; };
     const items = () => set.subject === 'numbers' ? set.numbers : set.kana;
     const itemRows = () => set.subject === 'numbers' ? Array.from({ length: 7 }, (_, i) => NUMBERS.slice(i * 5, i * 5 + 5)) : ROWS;
     const currentRound = () => set.subject === 'numbers' ? numberRound : round;
@@ -89,9 +98,6 @@
     };
     const cache = {};
     const strokesOf = k => cache[k] || (cache[k] = (STROKES[k] || []).map(d => Object.assign({ path: new Path2D(d) }, pathPoints(d))));
-    // 画の少ない順（同じ画数なら、線の短い順）
-    let easyOrder = null;
-    const byEasy = () => easyOrder || (easyOrder = ALL.slice().sort((a, b) => { const A = strokesOf(a), C = strokesOf(b); return A.length - C.length || A.reduce((s, x) => s + x.len, 0) - C.reduce((s, x) => s + x.len, 0); }));
 
     // ---------- 共通 ----------
     const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -103,7 +109,7 @@
         $('home-btn').hidden = name === 'home';
         $('settings-btn').hidden = $('record-btn').hidden = name !== 'home';
         if (name === 'home') {
-            once = 0;
+            linkStep = 0;
             $('methods').open = false;
             drawHome();
         }
@@ -117,9 +123,8 @@
     // ---------- ひとまわり ----------
     // 1回出た文字は、えらんだ文字をぜんぶ書き終わるまで出さない。
     const rest = () => items().filter(k => !done.includes(k));
-    // その回だけの選択。未選択なら先生のすすめかたを使う。
-    let once = 0;
-    const methods = document.querySelectorAll('#methods button');
+    // 既存の教材リンクは、保存した練習方法を変更しない。
+    let linkStep = 0;
     const drawHome = () => {
         const total = items().length, d = items().filter(k => done.includes(k)).length;
         $('round-box').hidden = $('methods').hidden = !total;
@@ -131,10 +136,8 @@
             b.setAttribute('aria-pressed', String(on));
         });
         $('start-btn').disabled = !total;
-        if (!total) once = 0;
-        $('chosen-method').textContent = '';
         methods.forEach(b => {
-            const selected = Number(b.dataset.step) === once;
+            const selected = Number(b.dataset.step) === set.method;
             b.setAttribute('aria-pressed', String(selected));
             if (selected) $('chosen-method').textContent = b.textContent;
         });
@@ -143,24 +146,22 @@
     // ---------- 1回の流れ ----------
     let queue = [], index = 0, q = null, w = null, written = [];
     const start = () => {
-        if (!items().length) { drawHome(); return; }
+        if (!items().length) { show('home'); return; }
         if (!rest().length) { done = done.filter(k => !items().includes(k)); if (set.subject === 'numbers') numberRound++; else round++; save(); }
         let p = rest();
         if (set.order === 'random') p = shuffle(p);
-        else if (set.order === 'easy') p = byEasy().filter(k => p.includes(k));
         queue = p.slice(0, Number(set.count));
         index = 0; written = [];
         show('play');
         ask();
     };
-    const stepsFor = k => once ? [once] : set.flow === 'three' ? [1, 2, 3] : set.flow === 'auto' ? [R(k).s] : [Number(set.flow.slice(3))];
     const drawProgress = () => {
         const box = $('progress'); box.textContent = '';
         queue.forEach((_, i) => { const d = document.createElement('i'); d.className = i < index ? 'done' : i === index ? 'now' : ''; box.appendChild(d); });
     };
     const ask = () => {
         const kana = queue[index];
-        q = { kana, word: WORDS[kana] ? WORDS[kana].w : '', steps: stepsFor(kana), si: 0, done: false, helped: false };
+        q = { kana, word: WORDS[kana] ? WORDS[kana].w : '', step: linkStep || set.method, done: false, helped: false };
         drawProgress();
         const pic = $('pic'), line = $('word');
         pic.hidden = line.hidden = !q.word;
@@ -172,21 +173,14 @@
             line.textContent = q.word;
         }
         say(kana, q.word);
-        askStep();
-    };
-    const ASK = { 1: 'まるい しるしから じゅんばんに なぞろう', 2: 'しるしから はじめて かこう', 3: 'てほんを みて かこう' };
-    const askStep = () => {
-        q.done = false; q.helped = false;
-        const s = q.steps[q.si];
-        q.step = s;
+        const s = q.step;
         q.free = s === 3 && set.judge === 'teacher';
         message(''); $('next-btn').hidden = true;
         document.querySelectorAll('#steps .pill').forEach(p => {
-            const n = Number(p.dataset.s);
-            p.hidden = !q.steps.includes(n) && set.flow !== 'auto';
-            p.classList.toggle('on', n === s); p.classList.toggle('past', n < s);
+            p.hidden = Number(p.dataset.s) !== s;
+            p.classList.toggle('on', !p.hidden);
         });
-        $('ask').textContent = ASK[s];
+        $('ask').textContent = s === 1 ? 'まるい しるしから じゅんばんに なぞろう' : 'てほんを みて かこう';
         $('play').classList.toggle('copy-mode', s === 3);
         $('play').classList.toggle('two-digits', unitsOf(q.kana) === 2);
         $('write-box').dataset.s = String(s);
@@ -204,11 +198,10 @@
     const solved = () => {
         q.done = true; chime();
         $('compare-btn').hidden = $('done-btn').hidden = $('clear-btn').hidden = $('demo-btn').hidden = true;
-        const last = q.si + 1 >= q.steps.length;
-        if (last) finishLetter();
+        finishLetter();
         message(praise(), 'good');
         const b = $('next-btn');
-        b.textContent = !last ? 'つぎの だんかい' : index + 1 >= queue.length ? 'おわり' : isNumber(q.kana) ? 'つぎの すうじ' : 'つぎの もじ';
+        b.textContent = index + 1 >= queue.length ? 'おわり' : isNumber(q.kana) ? 'つぎの すうじ' : 'つぎの もじ';
         b.hidden = false;
         draw();
     };
@@ -218,17 +211,12 @@
         r.n = (r.n || 0) + 1; r.d = today();
         const img = thumb(); if (img) r.img = img; r.ls = s;
         if (s === 3 && clean) r.star = true;
-        if (!once && set.flow === 'auto' && clean) {
-            r.c = (r.c || 0) + 1;
-            if (r.c >= Number(set.need) && r.s < 3) { r.s++; r.c = 0; }
-        }
         if (!done.includes(k)) done.push(k);
         written.push({ k, img });
         save();
     };
     const next = () => {
         if (!q || !q.done) return;
-        if (q.si + 1 < q.steps.length) { q.si++; tap(); askStep(); return; }
         index++;
         if (index >= queue.length) { finish(); return; }
         ask();
@@ -294,7 +282,7 @@
         if (t.units === 2) { g.strokeStyle = '#c8bda7'; g.lineWidth = 3; g.beginPath(); g.moveTo(cell, 0); g.lineTo(cell, height); g.stroke(); }
         g.save(); g.scale(t.k, t.ky); g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 8;
         if (t.compare) { g.strokeStyle = '#ffc98a'; t.strokes.forEach(s => g.stroke(s.path)); }
-        // ① は全部の線を見せる。②③ は、今の画の書きはじめだけ（ヒントの時は今の画の線も）
+        // なぞりでは全部の線を表示し、視写ではヒントを使ったときだけ今の画を表示する。
         if (step === 1) t.strokes.forEach((s, i) => { if (i !== t.n) { g.strokeStyle = '#e4ddcf'; g.stroke(s.path); } });
         const s = t.strokes[t.n];
         if (s && !q.done && !q.free) {
@@ -347,7 +335,7 @@
     };
     const near = (from, to, tol) => from.filter(p => to.some(o => dist(p, o) < tol)).length / from.length;
     const centre = pts => { let x = 0, y = 0; pts.forEach(p => { x += p[0]; y += p[1]; }); return [x / pts.length, y / pts.length]; };
-    // 段階と基準ごとの物差し：tol＝線からの離れ、shift＝字の位置のずれを見のがす幅、cover＝手本の線をどれだけ通ったか、on＝書いた線がどれだけ手本の近くか
+    // 1はなぞり、2は視写のヒント表示中、3は視写。tol＝線からの離れ、shift＝許容する位置ずれ、cover＝手本の線の網羅率、on＝手本の近くにある線の割合。
     const RULE = {
         1: { easy: { tol: 13, shift: 0, cover: 0.7, on: 0.65 }, normal: { tol: 9, shift: 0, cover: 0.85, on: 0.8 } },
         2: { easy: { tol: 15, shift: 6, cover: 0.65, on: 0.6 }, normal: { tol: 11, shift: 4, cover: 0.8, on: 0.75 } },
@@ -383,7 +371,6 @@
     };
     const MSG = {
         1: { start: 'まるい しるしから はじめよう', off: 'いろの ついた せんの うえを なぞろう', end: 'せんの さいごまで なぞってみよう', reverse: 'まるい しるしから はじめよう' },
-        2: { start: 'まるい しるしから はじめよう', off: 'てほんを みて もういちど かいてみよう', end: 'さいごまで かいてみよう', reverse: 'まるい しるしから はじめよう' },
         3: { start: 'てほんの ばんごうを みて かいてみよう', off: 'てほんを みて もういちど かいてみよう', end: 'さいごまで かいてみよう', reverse: 'かく むきを てほんで みてみよう' }
     };
     const ink = $('ink');
@@ -418,8 +405,8 @@
     $('start-btn').onclick = () => { tap(); start(); };
     methods.forEach(b => {
         b.onclick = () => {
-            const step = Number(b.dataset.step);
-            once = once === step ? 0 : step;
+            set.method = Number(b.dataset.step);
+            save();
             drawHome();
         };
     });
@@ -485,7 +472,7 @@
             b.onclick = () => { set.numbers = set.numbers.includes(k) ? set.numbers.filter(x => x !== k) : set.numbers.concat(k); fix(); };
             numbers.appendChild(b);
         });
-        document.querySelectorAll('.seg').forEach(seg => {
+        document.querySelectorAll('#settings .seg').forEach(seg => {
             const key = seg.dataset.key;
             [...seg.children].forEach(b => {
                 b.classList.toggle('on', String(set[key]) === b.dataset.v);
@@ -504,7 +491,8 @@
 
     // ---------- 記録の画面 ----------
     let selected = '';
-    const STEP_NAME = { 1: '① なぞる', 2: '② すこし なぞる', 3: '③ みて かく' };
+    // 旧版で書いた字の練習方法も記録には表示する。
+    const STEP_NAME = { 1: 'なぞる', 2: 'すこし なぞる（旧版）', 3: 'みて かく' };
     const drawRecord = () => {
         const total = items().length, d = items().filter(k => done.includes(k)).length;
         $('rec-round').textContent = (set.subject === 'numbers' ? '数字' : 'ひらがな') + '：' + currentRound() + 'まわりめ： ' + d + ' / ' + total + '（のこり ' + (total - d) + '）';
@@ -515,7 +503,6 @@
                 const r = R(k), b = document.createElement('button');
                 b.className = 'rec-cell' + (items().includes(k) ? '' : ' off') + (done.includes(k) && items().includes(k) ? ' done-now' : '') + (k === selected ? ' sel' : '');
                 b.textContent = k;
-                const badge = document.createElement('b'); badge.className = 'badge b' + r.s; badge.textContent = r.s; b.appendChild(badge);
                 if (r.star) { const s = document.createElement('span'); s.className = 'star'; s.textContent = '⭐'; b.appendChild(s); }
                 if (r.n) { const n = document.createElement('span'); n.className = 'n'; n.textContent = r.n + '回'; b.appendChild(n); }
                 b.onclick = () => { selected = selected === k ? '' : k; drawRecord(); };
@@ -533,14 +520,6 @@
             const p = document.createElement('div');
             p.textContent = '「' + selected + '」 かいた回数：' + (r.n || 0) + '回' + (r.d ? '　さいご：' + r.d + (r.ls ? '（' + STEP_NAME[r.ls] + '）' : '') : '') + (r.star ? '　⭐ 手助けなしで みて かけた' : '') + (items().includes(selected) ? '' : '　※ 今は 出す文字に 入っていません');
             info.appendChild(p);
-            const lab = document.createElement('div'); lab.textContent = 'つぎに 出る時の 段階：'; info.appendChild(lab);
-            const seg = document.createElement('div'); seg.className = 'seg';
-            [1, 2, 3].forEach(n => {
-                const b = document.createElement('button'); b.textContent = STEP_NAME[n]; b.className = r.s === n ? 'on' : '';
-                b.onclick = () => { r.s = n; r.c = 0; save(); drawRecord(); };
-                seg.appendChild(b);
-            });
-            info.appendChild(seg);
             if (done.includes(selected)) {
                 const again = document.createElement('button'); again.className = 'mini'; again.style.marginTop = '8px'; again.textContent = 'この文字を もういちど 出す';
                 again.onclick = () => { done = done.filter(k => k !== selected); save(); drawRecord(); };
@@ -561,14 +540,14 @@
             armTimer = setTimeout(() => { armed = ''; btn.textContent = label; btn.classList.remove('warn'); }, 5000);
         };
     };
-    twoStep($('reset-round'), 'reset-round', 'ひとまわりを はじめから', () => { const subjectItems = set.subject === 'numbers' ? NUMBERS : KANA; done = done.filter(k => !subjectItems.includes(k)); save(); drawRecord(); $('reset-note').textContent = '選んでいる教材のひとまわりを はじめに 戻しました。段階と 書いた字は そのままです。'; });
+    twoStep($('reset-round'), 'reset-round', 'ひとまわりを はじめから', () => { const subjectItems = set.subject === 'numbers' ? NUMBERS : KANA; done = done.filter(k => !subjectItems.includes(k)); save(); drawRecord(); $('reset-note').textContent = '選んでいる教材のひとまわりを はじめに 戻しました。回数と 書いた字は そのままです。'; });
     twoStep($('reset-all'), 'reset-all', '記録を ぜんぶ 消す', () => { rec = {}; done = []; round = 1; numberRound = 1; selected = ''; save(); drawRecord(); $('reset-note').textContent = 'ひらがなと数字の記録を 消しました。設定は そのままです。'; });
 
     show('home');
     // アドレスの最後に #start を付けると、すぐに始まる（#settings は設定、#record は記録）
     const open = location.hash.slice(1);
-    // #start1・#start2・#start3 は、その回だけ段階を決めて始める（設定は変えない）
-    if (/^start[123]$/.test(open)) { once = Number(open.slice(5)); start(); }
+    // 旧 #start2 はホームを表示して方法を選べるようにする。
+    if (/^start[13]$/.test(open)) { linkStep = Number(open.slice(5)); start(); }
     else if (open === 'start') start();
     else if (open === 'settings') { drawSettings(); show('settings'); }
     else if (open === 'record') { drawRecord(); show('record'); }
