@@ -131,3 +131,51 @@ button:focus-visible, input:focus-visible { outline: 4px solid #2f6fd6; outline-
 .side .big-btn { min-width: 150px; }
 .side .big-btn.next { min-height: 96px; font-size: clamp(22px, 3.4vw, 30px); }
 @media (max-height: 560px) { .steps { display: none; } .write-box { width: min(max(180px, calc(100dvh - 230px)), 86vw, 520px); } }
+
+/* v0.4：視写の直接開始と、1桁ずつの数字のます。 */
+.subject-choice, .quick-starts { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.subject-choice button { min-height: 60px; padding: 12px 24px; border: 3px solid var(--line); border-radius: 18px; background: #fff; font-size: 24px; font-weight: 700; }
+.subject-choice button.on { border-color: var(--main); background: #ffe9d6; }
+.big-btn.copy { background: #287a49; box-shadow: 0 6px 0 #19552f; }
+.mode-note { font-size: 17px; line-height: 1.5; text-align: center; margin: 0; }
+button:disabled { opacity: .5; cursor: default; }
+.number-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 8px; margin-top: 12px; }
+.number-grid .kana-btn { width: 100%; }
+.number-cue { font-family: var(--ui); font-size: 36px; font-weight: 700; }
+.write-wrap { display: grid; grid-template-columns: minmax(100px, 130px) minmax(0, 1fr) minmax(130px, 160px); gap: 12px; }
+.write-box { justify-self: center; width: min(100%, max(180px, calc(100dvh - 310px)), 520px); }
+.write-box[data-units="2"] { aspect-ratio: 2; width: min(100%, max(360px, calc((100dvh - 330px) * 2)), 740px); }
+.model-box[data-units="2"] { aspect-ratio: 2; }
+.side { min-width: 0; }
+.side .big-btn { width: 100%; min-width: 0; padding: 12px 8px; }
+.today img, .rec-detail img { object-fit: contain; }
+.model-tag { font-size: 14px; background: #ffffffde; border-radius: 4px; }
+@media (max-height: 560px) and (min-width: 641px) {
+    .write-box { width: min(100%, max(140px, calc(100dvh - 200px)), 520px); }
+    .write-box[data-units="2"] { width: min(100%, max(280px, calc((100dvh - 220px) * 2)), 740px); }
+    .pic.small { width: 64px; height: 64px; }
+    .word-line { font-size: 24px; }
+}
+@media (max-width: 640px) {
+    .bar { gap: 4px; padding: 6px; flex-wrap: wrap; }
+    .brand { font-size: 17px; letter-spacing: 0; }
+    .bar-btn { padding: 8px; font-size: 15px; }
+    .screen { padding: 12px; gap: 10px; }
+    .start-btn { margin: 4px 0; padding: 18px 40px; font-size: 36px; }
+    .subject-choice button { font-size: 21px; padding: 10px 16px; }
+    .quick-starts .big-btn { padding: 12px 18px; }
+    .write-wrap { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .write-wrap > .side:first-child { grid-column: 1; grid-row: 1; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px; }
+    .write-wrap > .side:last-child { grid-column: 2; grid-row: 1; gap: 8px; }
+    .write-box { grid-column: 1 / -1; grid-row: 2; width: min(100%, max(180px, calc(100dvh - 360px)), 520px); }
+    .write-box[data-units="2"] { width: min(100%, max(360px, calc((100dvh - 360px) * 2)), 740px); }
+    .model-box { width: 96px; }
+    .model-box[data-units="2"] { width: 150px; }
+    .side .big-btn { font-size: 20px; min-height: 54px; padding: 8px; }
+    .side .big-btn.next { min-height: 80px; font-size: 24px; }
+    .pic.small { width: 48px; height: 48px; border-width: 2px; }
+    .word-line { font-size: 22px; }
+    .mode-note { font-size: 16px; }
+    .rec-row { gap: 4px; }
+    .rec-cell { width: calc((100vw - 48px) / 5); max-width: 62px; }
+}

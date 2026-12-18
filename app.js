@@ -1,19 +1,23 @@
-// ひらがなを かこう v0.3
+// ひらがなを かこう v0.4
 // 3つの段階（① なぞる → ② すこし なぞる → ③ みて かく）で、ひらがなを書く練習をする。
 (() => {
     'use strict';
     const $ = id => document.getElementById(id);
     const ROWS = window.KANA_ROWS, WORDS = window.KANA_WORDS;
     const ASSETS = window.HIRAGANA_ASSETS || { images: {}, audio: {} };
-    const STROKES = window.KANA_STROKES || {};
-    const ALL = ROWS.flat().filter(k => STROKES[k]);
+    const STROKES = Object.assign({}, window.KANA_STROKES, window.NUMBER_STROKES);
+    const KANA = ROWS.flat().filter(k => STROKES[k]);
+    const NUMBERS = window.NUMBER_ITEMS || [];
+    const ALL = KANA.concat(NUMBERS);
+    const isNumber = k => NUMBERS.includes(k);
+    const unitsOf = k => isNumber(k) ? k.length : 1;
     const KEY = 'hiragana-kakou-v1';
     const B = 109;
 
     // ---------- 保存（この端末だけ） ----------
     // set＝設定、rec＝文字ごとの記録、done＝今のひとまわりで書いた文字、round＝何まわり目か
-    const defaults = { kana: ROWS[0].slice(), order: 'kana', count: '5', flow: 'auto', need: '1', level: 'easy', judge: 'auto', pen: 'normal', cross: 'on', voice: true };
-    let set = Object.assign({}, defaults), rec = {}, done = [], round = 1;
+    const defaults = { subject: 'kana', kana: ROWS[0].slice(), numbers: NUMBERS.slice(), order: 'kana', count: '5', flow: 'auto', need: '1', level: 'easy', judge: 'auto', pen: 'normal', cross: 'on', voice: true };
+    let set = Object.assign({}, defaults), rec = {}, done = [], round = 1, numberRound = 1;
     try {
         const s = JSON.parse(localStorage.getItem(KEY) || 'null');
         if (s && typeof s === 'object') {
@@ -21,13 +25,20 @@
             if (s.rec && typeof s.rec === 'object') rec = s.rec;
             if (Array.isArray(s.done)) done = s.done;
             if (Number(s.round) > 0) round = Number(s.round);
+            if (Number(s.numberRound) > 0) numberRound = Number(s.numberRound);
         }
     } catch (e) { /* 保存が使えない時は既定のまま */ }
     if (!Array.isArray(set.kana)) set.kana = defaults.kana.slice();
-    set.kana = ALL.filter(k => set.kana.includes(k));
+    set.kana = KANA.filter(k => set.kana.includes(k));
+    if (!Array.isArray(set.numbers)) set.numbers = NUMBERS.slice();
+    set.numbers = NUMBERS.filter(k => set.numbers.includes(k));
+    if (set.subject !== 'numbers') set.subject = 'kana';
     done = done.filter(k => ALL.includes(k));
-    const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ set, rec, done, round })); } catch (e) { /* 保存できなくても続ける */ } };
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ set, rec, done, round, numberRound })); } catch (e) { /* 保存できなくても続ける */ } };
     const R = k => { if (!rec[k] || typeof rec[k] !== 'object') rec[k] = { s: 1, c: 0, n: 0, star: false }; const r = rec[k]; r.s = Math.min(3, Math.max(1, Number(r.s) || 1)); return r; };
+    const items = () => set.subject === 'numbers' ? set.numbers : set.kana;
+    const itemRows = () => set.subject === 'numbers' ? Array.from({ length: 7 }, (_, i) => NUMBERS.slice(i * 5, i * 5 + 5)) : ROWS;
+    const currentRound = () => set.subject === 'numbers' ? numberRound : round;
 
     // ---------- 音 ----------
     let actx = null;
@@ -101,19 +112,24 @@
 
     // ---------- ひとまわり ----------
     // 1回出た文字は、えらんだ文字をぜんぶ書き終わるまで出さない。
-    const rest = () => set.kana.filter(k => !done.includes(k));
+    const rest = () => items().filter(k => !done.includes(k));
     const drawHome = () => {
-        const total = set.kana.length, d = set.kana.filter(k => done.includes(k)).length;
+        const total = items().length, d = items().filter(k => done.includes(k)).length;
         $('round-fill').style.width = total ? (100 * d / total) + '%' : '0';
-        $('round-text').textContent = total ? round + 'まわりめ： ' + d + ' / ' + total + ' もじ かいたよ' : '';
-        $('home-note').textContent = total ? '' : '設定で、出す文字を えらんでください。';
+        $('round-text').textContent = total ? currentRound() + 'まわりめ： ' + d + ' / ' + total + (set.subject === 'numbers' ? ' こ かいたよ' : ' もじ かいたよ') : '';
+        $('home-note').textContent = total ? '' : '設定で、出す' + (set.subject === 'numbers' ? '数字' : '文字') + 'を えらんでください。';
+        document.querySelectorAll('#subject-choice button').forEach(b => {
+            const on = b.dataset.subject === set.subject;
+            b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+        });
+        ['start-btn', 'trace-start', 'copy-start'].forEach(id => { $(id).disabled = !total; });
     };
 
     // ---------- 1回の流れ ----------
     let queue = [], index = 0, q = null, w = null, written = [];
     const start = () => {
-        if (!set.kana.length) { drawHome(); return; }
-        if (!rest().length) { done = done.filter(k => !set.kana.includes(k)); round++; save(); }
+        if (!items().length) { drawHome(); return; }
+        if (!rest().length) { done = done.filter(k => !items().includes(k)); if (set.subject === 'numbers') numberRound++; else round++; save(); }
         let p = rest();
         if (set.order === 'random') p = shuffle(p);
         else if (set.order === 'easy') p = byEasy().filter(k => p.includes(k));
@@ -158,6 +174,12 @@
         });
         $('ask').textContent = ASK[s];
         $('write-box').dataset.s = String(s);
+        $('write-box').dataset.units = $('model-box').dataset.units = String(unitsOf(q.kana));
+        $('write-box').setAttribute('aria-label', q.kana + 'を かく ます');
+        $('model').setAttribute('aria-label', q.kana + 'の てほん');
+        $('number-cue').hidden = !isNumber(q.kana);
+        $('number-cue').textContent = q.kana;
+        $('cell-note').hidden = unitsOf(q.kana) !== 2;
         $('clear-btn').hidden = false;
         $('demo-btn').hidden = q.free; $('demo-btn').textContent = s === 1 ? 'おてほん' : 'ヒント';
         $('compare-btn').hidden = $('done-btn').hidden = !q.free;
@@ -170,7 +192,7 @@
         if (last) finishLetter();
         message(praise(), 'good');
         const b = $('next-btn');
-        b.textContent = !last ? 'つぎの だんかい ▶' : index + 1 >= queue.length ? 'おわり ▶' : 'つぎの もじ ▶';
+        b.textContent = !last ? 'つぎの だんかい' : index + 1 >= queue.length ? 'おわり' : isNumber(q.kana) ? 'つぎの すうじ' : 'つぎの もじ';
         b.hidden = false;
         draw();
     };
@@ -180,7 +202,7 @@
         r.n = (r.n || 0) + 1; r.d = today();
         const img = thumb(); if (img) r.img = img; r.ls = s;
         if (s === 3 && clean) r.star = true;
-        if (set.flow === 'auto' && clean) {
+        if (!once && set.flow === 'auto' && clean) {
             r.c = (r.c || 0) + 1;
             if (r.c >= Number(set.need) && r.s < 3) { r.s++; r.c = 0; }
         }
@@ -204,27 +226,28 @@
             if (x.img) { el = document.createElement('img'); el.src = x.img; el.alt = x.k; } else { el = document.createElement('span'); el.textContent = x.k; }
             t.appendChild(el);
         });
-        $('again-btn').hidden = !set.kana.length;
+        $('again-btn').hidden = !items().length;
+        $('finish-label').textContent = set.subject === 'numbers' ? 'きょう かいた すうじ' : 'きょう かいた もじ';
         show('finish'); fanfare(); setTimeout(() => say('できました'), 700);
     };
 
     // ---------- 書く所 ----------
     const setup = fresh => {
-        const box = $('write-box'), size = Math.round(box.clientWidth), dpr = Math.min(window.devicePixelRatio || 1, 2);
-        [$('guide'), $('ink')].forEach(c => { c.width = c.height = Math.max(1, size * dpr); });
+        const box = $('write-box'), size = Math.round(box.clientWidth), units = unitsOf(q.kana), height = Math.round(box.clientHeight), dpr = Math.min(window.devicePixelRatio || 1, 2);
+        [$('guide'), $('ink')].forEach(c => { c.width = Math.max(1, size * dpr); c.height = Math.max(1, height * dpr); });
         if (fresh || !w) {
             if (w) cancelAnimationFrame(w.raf);
             w = { strokes: strokesOf(q.kana), n: 0, user: [], cur: null, miss: 0, raf: 0, demo: -1, reveal: false, compare: false };
         }
-        w.size = size; w.dpr = dpr; w.k = size / B;
+        w.size = size; w.height = height; w.units = units; w.dpr = dpr; w.k = size / (B * units); w.ky = height / B;
         draw(); drawModel();
     };
     const penW = () => set.pen === 'bold' ? 9 : 6.5;
     const drawModel = () => {
-        const c = $('model'), size = Math.round($('model-box').clientWidth), dpr = Math.min(window.devicePixelRatio || 1, 2);
-        c.width = c.height = Math.max(1, size * dpr);
-        const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, size, size);
-        g.scale(size / B, size / B); g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 7; g.strokeStyle = '#3a3226';
+        const c = $('model'), size = Math.round($('model-box').clientWidth), height = Math.round($('model-box').clientHeight), dpr = Math.min(window.devicePixelRatio || 1, 2);
+        c.width = Math.max(1, size * dpr); c.height = Math.max(1, height * dpr);
+        const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, size, height);
+        g.scale(size / (B * w.units), height / B); g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 7; g.strokeStyle = '#3a3226';
         w.strokes.forEach(s => g.stroke(s.path));
         // 書き順の数字（書きはじめの所）
         w.strokes.forEach((s, i) => {
@@ -243,13 +266,17 @@
         g.beginPath(); g.moveTo(3.2, 0); g.lineTo(-2.2, -2.8); g.lineTo(-2.2, 2.8); g.closePath(); g.fill(); g.restore();
     };
     const draw = () => {
-        const t = w, g = $('guide').getContext('2d'), size = t.size, step = q.step;
-        g.setTransform(t.dpr, 0, 0, t.dpr, 0, 0); g.clearRect(0, 0, size, size);
-        if (set.cross === 'on') {
-            g.strokeStyle = '#eadfca'; g.lineWidth = 2; g.setLineDash([8, 8]);
-            g.beginPath(); g.moveTo(size / 2, 8); g.lineTo(size / 2, size - 8); g.moveTo(8, size / 2); g.lineTo(size - 8, size / 2); g.stroke(); g.setLineDash([]);
+        const t = w, g = $('guide').getContext('2d'), size = t.size, height = t.height, step = q.step;
+        g.setTransform(t.dpr, 0, 0, t.dpr, 0, 0); g.clearRect(0, 0, size, height);
+        const cell = size / t.units;
+        for (let i = 0; i < t.units; i++) {
+            if (set.cross === 'on') {
+                g.strokeStyle = '#eadfca'; g.lineWidth = 2; g.setLineDash([8, 8]);
+                g.beginPath(); g.moveTo(cell * (i + 0.5), 8); g.lineTo(cell * (i + 0.5), height - 8); g.moveTo(cell * i + 8, height / 2); g.lineTo(cell * (i + 1) - 8, height / 2); g.stroke(); g.setLineDash([]);
+            }
         }
-        g.save(); g.scale(t.k, t.k); g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 8;
+        if (t.units === 2) { g.strokeStyle = '#c8bda7'; g.lineWidth = 3; g.beginPath(); g.moveTo(cell, 0); g.lineTo(cell, height); g.stroke(); }
+        g.save(); g.scale(t.k, t.ky); g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 8;
         if (t.compare) { g.strokeStyle = '#ffc98a'; t.strokes.forEach(s => g.stroke(s.path)); }
         // ① は全部の線を見せる。②③ は、今の画の書きはじめだけ（ヒントの時は今の画の線も）
         if (step === 1) t.strokes.forEach((s, i) => { if (i !== t.n) { g.strokeStyle = '#e4ddcf'; g.stroke(s.path); } });
@@ -261,8 +288,8 @@
         }
         g.restore();
         const x = $('ink').getContext('2d');
-        x.setTransform(t.dpr, 0, 0, t.dpr, 0, 0); x.clearRect(0, 0, size, size);
-        x.save(); x.scale(t.k, t.k); inkLines(x, t.user, t.cur); x.restore();
+        x.setTransform(t.dpr, 0, 0, t.dpr, 0, 0); x.clearRect(0, 0, size, height);
+        x.save(); x.scale(t.k, t.ky); inkLines(x, t.user, t.cur); x.restore();
     };
     const inkLines = (x, user, cur) => {
         x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = penW();
@@ -274,8 +301,8 @@
     const thumb = () => {
         try {
             if (!w.user.length) return '';
-            const c = document.createElement('canvas'); c.width = c.height = 120;
-            const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 120, 120); x.scale(120 / B, 120 / B); inkLines(x, w.user, null);
+            const c = document.createElement('canvas'); c.width = 120; c.height = 120 / w.units;
+            const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.scale(120 / (B * w.units), 120 / (B * w.units)); inkLines(x, w.user, null);
             const u = c.toDataURL('image/webp', 0.7);
             return u.indexOf('data:image/webp') === 0 ? u : c.toDataURL('image/png');
         } catch (e) { return ''; }
@@ -323,6 +350,14 @@
         }
         const startOK = dist(U[0], S[0]) < r.tol * 1.4, endOK = dist(U[U.length - 1], S[S.length - 1]) < r.tol * 1.6;
         const cover = near(S, U, r.tol), on = near(U, S, r.tol * 1.2);
+        // 0・8のように始点と終点が近い数字も、逆向きなら書く向きを案内する。
+        if (isNumber(q.kana) && s.len > 20) {
+            const error = reverse => Array.from({ length: 17 }, (_, i) => {
+                const u = U[Math.round((U.length - 1) * i / 16)];
+                return dist(u, S[Math.round((S.length - 1) * (reverse ? 16 - i : i) / 16)]);
+            }).reduce((a, b) => a + b, 0) / 17;
+            if (error(true) + 6 < error(false)) return 'reverse';
+        }
         if (startOK && endOK && cover >= r.cover && on >= r.on) return 'ok';
         // 終わりから書いた時（向きが逆）
         if (!startOK && dist(U[0], S[S.length - 1]) < r.tol * 1.4 && dist(U[U.length - 1], S[0]) < r.tol * 1.6 && s.len > 20) return 'reverse';
@@ -336,7 +371,7 @@
         3: { start: 'てほんの ばんごうを みて かいてみよう', off: 'てほんを みて もういちど かいてみよう', end: 'さいごまで かいてみよう', reverse: 'かく むきを てほんで みてみよう' }
     };
     const ink = $('ink');
-    const point = e => { const r = ink.getBoundingClientRect(); return [(e.clientX - r.left) / w.k, (e.clientY - r.top) / w.k]; };
+    const point = e => { const r = ink.getBoundingClientRect(); return [(e.clientX - r.left) / w.k, (e.clientY - r.top) / w.ky]; };
     ink.addEventListener('pointerdown', e => {
         if (current !== 'play' || !w || !q || q.done) return;
         if (!q.free && !w.strokes[w.n]) return;
@@ -364,7 +399,10 @@
     ink.addEventListener('pointerup', up); ink.addEventListener('pointercancel', up);
 
     // ---------- ボタン ----------
-    $('start-btn').onclick = () => { tap(); start(); };
+    $('start-btn').onclick = () => { once = 0; tap(); start(); };
+    $('trace-start').onclick = () => { once = 1; tap(); start(); };
+    $('copy-start').onclick = () => { once = 3; tap(); start(); };
+    document.querySelectorAll('#subject-choice button').forEach(b => { b.onclick = () => { set.subject = b.dataset.subject; once = 0; save(); drawHome(); }; });
     $('home-btn').onclick = () => { stopVoice(); show('home'); };
     $('settings-btn').onclick = () => { drawSettings(); show('settings'); };
     $('record-btn').onclick = () => { selected = ''; drawRecord(); show('record'); };
@@ -376,19 +414,25 @@
     $('clear-btn').onclick = () => { if (q && !q.done && w) { tap(); message(''); setup(true); } };
     $('demo-btn').onclick = () => hint();
     $('compare-btn').onclick = () => { if (w && q && q.free) { w.compare = !w.compare; draw(); } };
-    $('done-btn').onclick = () => { if (w && q && q.free && !q.done) { if (!w.user.length) { message('ますの なかに かいてみよう'); return; } w.compare = true; say(q.kana); solved(); } };
+    $('done-btn').onclick = () => { if (w && q && q.free && !q.done) {
+        const filled = Array.from({ length: w.units }, (_, i) => w.user.some(pts => pts.some(p => p[0] >= B * i && p[0] < B * (i + 1))));
+        if (filled.some(x => !x)) { message(w.units === 2 ? 'ふたつの ますに かいてみよう' : 'ますの なかに かいてみよう'); return; }
+        w.compare = true; say(q.kana); solved();
+    } };
     const voiceBtn = $('voice-btn');
     const drawVoice = () => { voiceBtn.setAttribute('aria-pressed', String(!!set.voice)); voiceBtn.textContent = set.voice ? '🔊 こえ' : '🔇 こえ'; };
     voiceBtn.onclick = () => { set.voice = !set.voice; save(); drawVoice(); if (!set.voice) stopVoice(); };
     drawVoice();
     document.addEventListener('keydown', e => { if (current === 'play' && q && q.done && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); next(); } });
-    window.addEventListener('resize', () => { if (current === 'play' && q && w && Math.round($('write-box').clientWidth) !== w.size) setup(false); });
+    window.addEventListener('resize', () => { if (current === 'play' && q && w && (Math.round($('write-box').clientWidth) !== w.size || Math.round($('write-box').clientHeight) !== w.height)) setup(false); });
 
     // ---------- 設定の画面 ----------
     const drawSettings = () => {
         const grid = $('kana-grid'); grid.textContent = '';
+        $('kana-settings').hidden = set.subject === 'numbers';
+        $('number-settings').hidden = set.subject !== 'numbers';
         ROWS.forEach(row => {
-            row = row.filter(k => ALL.includes(k));
+            row = row.filter(k => KANA.includes(k));
             const line = document.createElement('div'); line.className = 'kana-row';
             const head = document.createElement('button'); head.className = 'row-btn'; head.textContent = row[0] + '行';
             head.onclick = () => { const on = row.every(k => set.kana.includes(k)); set.kana = set.kana.filter(k => !row.includes(k)); if (!on) set.kana = set.kana.concat(row); fix(); };
@@ -401,30 +445,42 @@
             });
             grid.appendChild(line);
         });
+        const numbers = $('number-grid'); numbers.textContent = '';
+        NUMBERS.forEach(k => {
+            const b = document.createElement('button'); b.className = 'kana-btn' + (set.numbers.includes(k) ? ' on' : ''); b.textContent = k;
+            b.setAttribute('aria-pressed', String(set.numbers.includes(k)));
+            b.onclick = () => { set.numbers = set.numbers.includes(k) ? set.numbers.filter(x => x !== k) : set.numbers.concat(k); fix(); };
+            numbers.appendChild(b);
+        });
         document.querySelectorAll('.seg').forEach(seg => {
             const key = seg.dataset.key;
             [...seg.children].forEach(b => {
                 b.classList.toggle('on', String(set[key]) === b.dataset.v);
+                b.setAttribute('aria-pressed', String(String(set[key]) === b.dataset.v));
                 b.onclick = () => { set[key] = b.dataset.v; save(); drawSettings(); };
             });
         });
     };
-    const fix = () => { set.kana = ALL.filter(k => set.kana.includes(k)); save(); drawSettings(); };
-    $('kana-all').onclick = () => { set.kana = ALL.slice(); fix(); };
+    const fix = () => { set.kana = KANA.filter(k => set.kana.includes(k)); set.numbers = NUMBERS.filter(k => set.numbers.includes(k)); save(); drawSettings(); };
+    $('kana-all').onclick = () => { set.kana = KANA.slice(); fix(); };
     $('kana-none').onclick = () => { set.kana = []; fix(); };
+    $('numbers-all').onclick = () => { set.numbers = NUMBERS.slice(); fix(); };
+    $('numbers-none').onclick = () => { set.numbers = []; fix(); };
+    $('numbers-small').onclick = () => { set.numbers = NUMBERS.filter(k => Number(k) <= 9); fix(); };
+    $('numbers-large').onclick = () => { set.numbers = NUMBERS.filter(k => Number(k) >= 10); fix(); };
 
     // ---------- 記録の画面 ----------
     let selected = '';
     const STEP_NAME = { 1: '① なぞる', 2: '② すこし なぞる', 3: '③ みて かく' };
     const drawRecord = () => {
-        const total = set.kana.length, d = set.kana.filter(k => done.includes(k)).length;
-        $('rec-round').textContent = round + 'まわりめ： ' + d + ' / ' + total + ' 文字（のこり ' + (total - d) + ' 文字）';
+        const total = items().length, d = items().filter(k => done.includes(k)).length;
+        $('rec-round').textContent = (set.subject === 'numbers' ? '数字' : 'ひらがな') + '：' + currentRound() + 'まわりめ： ' + d + ' / ' + total + '（のこり ' + (total - d) + '）';
         const grid = $('rec-grid'); grid.textContent = '';
-        ROWS.forEach(row => {
+        itemRows().forEach(row => {
             const line = document.createElement('div'); line.className = 'rec-row';
             row.filter(k => ALL.includes(k)).forEach(k => {
                 const r = R(k), b = document.createElement('button');
-                b.className = 'rec-cell' + (set.kana.includes(k) ? '' : ' off') + (done.includes(k) && set.kana.includes(k) ? ' done-now' : '') + (k === selected ? ' sel' : '');
+                b.className = 'rec-cell' + (items().includes(k) ? '' : ' off') + (done.includes(k) && items().includes(k) ? ' done-now' : '') + (k === selected ? ' sel' : '');
                 b.textContent = k;
                 const badge = document.createElement('b'); badge.className = 'badge b' + r.s; badge.textContent = r.s; b.appendChild(badge);
                 if (r.star) { const s = document.createElement('span'); s.className = 'star'; s.textContent = '⭐'; b.appendChild(s); }
@@ -442,7 +498,7 @@
             box.appendChild(pic);
             const info = document.createElement('div'); info.className = 'info';
             const p = document.createElement('div');
-            p.textContent = '「' + selected + '」 かいた回数：' + (r.n || 0) + '回' + (r.d ? '　さいご：' + r.d + (r.ls ? '（' + STEP_NAME[r.ls] + '）' : '') : '') + (r.star ? '　⭐ 手助けなしで みて かけた' : '') + (set.kana.includes(selected) ? '' : '　※ 今は 出す文字に 入っていません');
+            p.textContent = '「' + selected + '」 かいた回数：' + (r.n || 0) + '回' + (r.d ? '　さいご：' + r.d + (r.ls ? '（' + STEP_NAME[r.ls] + '）' : '') : '') + (r.star ? '　⭐ 手助けなしで みて かけた' : '') + (items().includes(selected) ? '' : '　※ 今は 出す文字に 入っていません');
             info.appendChild(p);
             const lab = document.createElement('div'); lab.textContent = 'つぎに 出る時の 段階：'; info.appendChild(lab);
             const seg = document.createElement('div'); seg.className = 'seg';
@@ -472,8 +528,8 @@
             armTimer = setTimeout(() => { armed = ''; btn.textContent = label; btn.classList.remove('warn'); }, 5000);
         };
     };
-    twoStep($('reset-round'), 'reset-round', 'ひとまわりを はじめから', () => { done = []; save(); drawRecord(); $('reset-note').textContent = 'ひとまわりを はじめに 戻しました。段階と 書いた字は そのままです。'; });
-    twoStep($('reset-all'), 'reset-all', '記録を ぜんぶ 消す', () => { rec = {}; done = []; round = 1; selected = ''; save(); drawRecord(); $('reset-note').textContent = '記録を 消しました。設定は そのままです。'; });
+    twoStep($('reset-round'), 'reset-round', 'ひとまわりを はじめから', () => { const subjectItems = set.subject === 'numbers' ? NUMBERS : KANA; done = done.filter(k => !subjectItems.includes(k)); save(); drawRecord(); $('reset-note').textContent = '選んでいる教材のひとまわりを はじめに 戻しました。段階と 書いた字は そのままです。'; });
+    twoStep($('reset-all'), 'reset-all', '記録を ぜんぶ 消す', () => { rec = {}; done = []; round = 1; numberRound = 1; selected = ''; save(); drawRecord(); $('reset-note').textContent = 'ひらがなと数字の記録を 消しました。設定は そのままです。'; });
 
     show('home');
     // アドレスの最後に #start を付けると、すぐに始まる（#settings は設定、#record は記録）

@@ -12,7 +12,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ひらがなを かこう</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@600&display=swap">
-<link rel="stylesheet" href="style.css?v=0.3">
+<link rel="stylesheet" href="style.css?v=0.4">
 </head>
 <body>
 <header class="bar">
@@ -27,12 +27,21 @@
 
 <main id="home" class="screen">
     <h1 class="home-title">ひらがなを かこう</h1>
+    <div id="subject-choice" class="subject-choice" role="group" aria-label="れんしゅうするもの">
+        <button data-subject="kana" aria-pressed="true">ひらがな</button>
+        <button data-subject="numbers" aria-pressed="false">すうじ 1〜31</button>
+    </div>
     <div class="steps-pic" aria-hidden="true">
         <span class="pill s1">① なぞる</span><span class="arrow">▶</span>
         <span class="pill s2">② すこし なぞる</span><span class="arrow">▶</span>
         <span class="pill s3">③ みて かく</span>
     </div>
     <button id="start-btn" class="start-btn">✏️ はじめる</button>
+    <div class="quick-starts" role="group" aria-label="やりかたを えらんで はじめる">
+        <button id="trace-start" class="big-btn sub">なぞる</button>
+        <button id="copy-start" class="big-btn copy">みて かく</button>
+    </div>
+    <p class="mode-note">「みて かく」は、てほんを みて うつす れんしゅうです。</p>
     <div class="round" id="round-box">
         <div class="round-bar"><i id="round-fill"></i></div>
         <p id="round-text" class="round-text"></p>
@@ -50,11 +59,12 @@
     <p class="ask" id="ask"></p>
     <div class="write-wrap">
         <div class="side">
-            <div class="model-box" id="model-box"><canvas id="model"></canvas><span class="model-tag">てほん</span></div>
+            <div class="model-box" id="model-box"><canvas id="model" role="img" aria-label="てほん"></canvas><span class="model-tag">てほん</span></div>
+            <div id="number-cue" class="number-cue" hidden></div>
             <button class="pic small" id="pic" aria-label="もういちど きく"></button>
             <div class="word-line" id="word"></div>
         </div>
-        <div class="write-box" id="write-box">
+        <div class="write-box" id="write-box" role="group" aria-label="かく ます">
             <canvas id="guide"></canvas>
             <canvas id="ink"></canvas>
         </div>
@@ -66,13 +76,14 @@
             <button id="next-btn" class="big-btn next" hidden>つぎへ ▶</button>
         </div>
     </div>
+    <p id="cell-note" class="mode-note" hidden>ひだりから ひとますずつ かこう</p>
     <div id="message" class="message" role="status" aria-live="polite"></div>
 </main>
 
 <main id="finish" class="screen" hidden>
     <div class="finish-stars" id="finish-stars"></div>
     <h1 class="finish-title">できました！</h1>
-    <p class="finish-sub">きょう かいた もじ</p>
+    <p class="finish-sub" id="finish-label">きょう かいた もじ</p>
     <div class="today" id="today"></div>
     <div class="finish-btns">
         <button class="big-btn" id="again-btn">つづきを する</button>
@@ -106,6 +117,12 @@
     <h2>設定（先生用）</h2>
     <p class="note">設定は、この端末だけに保存されます。</p>
 
+    <h3>練習するもの</h3>
+    <div class="seg" data-key="subject">
+        <button data-v="kana">ひらがな</button><button data-v="numbers">数字 1〜31</button>
+    </div>
+
+    <section id="kana-settings">
     <h3>出す文字</h3>
     <div class="set-row">
         <button class="mini" id="kana-all">ぜんぶ えらぶ</button>
@@ -113,10 +130,23 @@
     </div>
     <div id="kana-grid" class="kana-grid"></div>
     <p class="note">色の付いた文字だけが出ます。左の「○行」を押すと、その行をまとめて切り替えます。1回出た文字は、えらんだ文字をぜんぶ書き終わるまで出ません。</p>
+    </section>
+
+    <section id="number-settings" hidden>
+        <h3>出す数字（1〜31）</h3>
+        <div class="set-row">
+            <button class="mini" id="numbers-all">1〜31を選ぶ</button>
+            <button class="mini" id="numbers-small">1〜9を選ぶ</button>
+            <button class="mini" id="numbers-large">10〜31を選ぶ</button>
+            <button class="mini" id="numbers-none">すべて外す</button>
+        </div>
+        <div id="number-grid" class="number-grid"></div>
+        <p class="note">色の付いた数字だけが出ます。1〜31をそれぞれ単独で練習します。10〜31は左から1桁ずつ、2つのますに書きます。月・日は付きません。ひらがなと数字の進捗は別々に保存されます。</p>
+    </section>
 
     <h3>出す順番</h3>
     <div class="seg" data-key="order">
-        <button data-v="kana">あいうえお順</button><button data-v="easy">画の少ない順</button><button data-v="random">ばらばら</button>
+        <button data-v="kana">あいうえお順・数字順</button><button data-v="easy">画の少ない順</button><button data-v="random">ばらばら</button>
     </div>
 
     <h3>1回に書く文字の数</h3>
@@ -129,6 +159,7 @@
         <button data-v="auto">文字ごとに だんだん上がる</button><button data-v="three">1文字を 3だんかいで</button><button data-v="fix1">① なぞる だけ</button><button data-v="fix2">② すこし なぞる だけ</button><button data-v="fix3">③ みて かく だけ</button>
     </div>
     <p class="note">「文字ごとに だんだん上がる」は、その文字を手助けなしで書けた時に、次に出る時の段階が1つ上がります。段階は「きろく」の画面で文字ごとに変えられます。</p>
+    <p class="note">ホームの「なぞる」「みて かく」は、その回だけ段階を固定して始めます。すすめかたの設定と、各文字・数字の段階は変えません。数字も3段階すべてに対応しています。</p>
 
     <h3>段階が上がるまでの回数</h3>
     <div class="seg" data-key="need">
@@ -145,6 +176,7 @@
         <button data-v="auto">アプリが 見る</button><button data-v="teacher">先生が 見る</button>
     </div>
     <p class="note">「アプリが 見る」は、画数・書き順・線の向き・だいたいの位置を見ます。字の美しさ、とめ・はね・はらいは見られません。「先生が 見る」は、自由に書いて「できた」を押します。</p>
+    <p class="note">数字は教材用の見本の線と比べます。別の書き方も使いたい時や、判定が合わない時は「先生が 見る」を選んでください。</p>
 
     <h3>線の太さ</h3>
     <div class="seg" data-key="pen">
@@ -156,12 +188,14 @@
     </div>
 
     <h3>この教材について</h3>
-    <p class="note">書き順の線は、KanjiVG（https://kanjivg.tagaini.net/ 、Ulrich Apel 氏、CC BY-SA 3.0）のデータを使っています。絵と音声は、生成AI（Google Gemini）で作りました。</p>
+    <p class="note">ひらがなの書き順の線は、KanjiVG（https://kanjivg.tagaini.net/ 、Ulrich Apel 氏、CC BY-SA 3.0）のデータを使っています。数字の線はこの教材用に作成しました。絵と音声は、生成AI（Google Gemini）で作りました。数字の読み上げは端末の音声機能を使います。</p>
+    <p class="note">v0.4：視写の直接開始・数字1〜31に対応</p>
 </main>
 
-<script src="data.js?v=0.3"></script>
-<script src="assets.js?v=0.3"></script>
-<script src="strokes.js?v=0.3"></script>
-<script src="app.js?v=0.3"></script>
+<script src="data.js?v=0.4"></script>
+<script src="assets.js?v=0.4"></script>
+<script src="strokes.js?v=0.4"></script>
+<script src="numbers.js?v=0.4"></script>
+<script src="app.js?v=0.4"></script>
 </body>
 </html>
