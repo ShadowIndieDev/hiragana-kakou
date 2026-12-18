@@ -1,4 +1,4 @@
-// ひらがなを かこう v0.4
+// ひらがなを かこう v0.5
 // 3つの段階（① なぞる → ② すこし なぞる → ③ みて かく）で、ひらがなを書く練習をする。
 (() => {
     'use strict';
@@ -173,6 +173,8 @@
             p.classList.toggle('on', n === s); p.classList.toggle('past', n < s);
         });
         $('ask').textContent = ASK[s];
+        $('play').classList.toggle('copy-mode', s === 3);
+        $('play').classList.toggle('two-digits', unitsOf(q.kana) === 2);
         $('write-box').dataset.s = String(s);
         $('write-box').dataset.units = $('model-box').dataset.units = String(unitsOf(q.kana));
         $('write-box').setAttribute('aria-label', q.kana + 'を かく ます');
@@ -424,7 +426,18 @@
     voiceBtn.onclick = () => { set.voice = !set.voice; save(); drawVoice(); if (!set.voice) stopVoice(); };
     drawVoice();
     document.addEventListener('keydown', e => { if (current === 'play' && q && q.done && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); next(); } });
-    window.addEventListener('resize', () => { if (current === 'play' && q && w && (Math.round($('write-box').clientWidth) !== w.size || Math.round($('write-box').clientHeight) !== w.height)) setup(false); });
+    // 見本だけが拡大・縮小される場合も、表示サイズに合わせて描き直す。
+    const refreshSize = () => {
+        if (current !== 'play' || !q || !w) return;
+        const box = $('write-box');
+        if (box.clientWidth !== w.size || box.clientHeight !== w.height) setup(false);
+        else drawModel();
+    };
+    if (window.ResizeObserver) {
+        const sizes = new ResizeObserver(refreshSize);
+        sizes.observe($('model-box'));
+        sizes.observe($('write-box'));
+    } else window.addEventListener('resize', refreshSize);
 
     // ---------- 設定の画面 ----------
     const drawSettings = () => {

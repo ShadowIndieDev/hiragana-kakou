@@ -179,3 +179,78 @@ button:disabled { opacity: .5; cursor: default; }
     .rec-row { gap: 4px; }
     .rec-cell { width: calc((100vw - 48px) / 5); max-width: 62px; }
 }
+
+/* 視写では見本と書くますを近くに並べ、絵と言葉は見本の下にまとめる。 */
+.copy-mode .write-wrap {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) clamp(134px, 15vw, 160px);
+    --model-size: min(100%, max(164px, calc(100dvh - 368px)), 420px);
+}
+.copy-mode .side:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    justify-content: center;
+    justify-items: center;
+    width: var(--model-size);
+    justify-self: end;
+    gap: 8px 12px;
+}
+.copy-mode .model-box {
+    grid-column: 1 / -1;
+    width: 100%;
+    overflow: visible;
+    margin-top: 14px;
+}
+.copy-mode .model-tag {
+    left: 50%;
+    top: -16px;
+    transform: translateX(-50%);
+    background: white;
+    padding: 1px 10px;
+    font-size: 16px;
+    border-radius: 12px;
+    white-space: nowrap;
+}
+.copy-mode .pic.small { width: min(100%, 72px); height: auto; aspect-ratio: 1; justify-self: end; }
+.copy-mode .word-line { justify-self: start; font-size: clamp(20px, 3vw, 30px); }
+.copy-mode .number-cue { grid-column: 1 / -1; font-size: 28px; }
+.copy-mode .write-box { justify-self: start; }
+.copy-mode.two-digits .write-wrap { --model-size: 100%; }
+/* 幅が限られるタブレットと2桁のときは、ボタンを下へ移して横幅を確保。 */
+@media (min-width: 641px) and (min-height: 561px) {
+    .copy-mode.two-digits .write-wrap { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+    .copy-mode.two-digits .side:last-child { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 16px; }
+    .copy-mode.two-digits .big-btn { width: auto; min-width: 140px; padding-inline: 20px; }
+    .copy-mode.two-digits .big-btn.next { min-height: 70px; }
+    .copy-mode.two-digits .write-box { width: min(100%, max(320px, calc((100dvh - 400px) * 2))); }
+}
+@media (min-width: 641px) and (max-width: 900px) and (min-height: 740px) {
+    .copy-mode .write-wrap { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); }
+    .copy-mode .side:last-child { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 16px; }
+    .copy-mode .big-btn { width: auto; min-width: 140px; padding-inline: 20px; }
+    .copy-mode .big-btn.next { min-height: 70px; }
+    .copy-mode.two-digits .write-wrap { grid-template-columns: minmax(0, 1fr) 164px; }
+    .copy-mode.two-digits .side:first-child { width: min(100%, calc((100dvh - 400px) * .8)); justify-self: center; }
+    .copy-mode.two-digits .side:last-child { grid-column: 2; grid-row: 1; flex-direction: column; }
+    .copy-mode.two-digits .write-box { grid-column: 1 / -1; justify-self: center; width: min(100%, calc((100dvh - 400px) * 1.12)); }
+}
+@media (max-height: 560px) and (min-width: 641px) {
+    .copy-mode .write-wrap { --model-size: min(100%, max(144px, calc(100dvh - 245px))); }
+    .copy-mode .pic.small { width: 48px; }
+    .copy-mode .word-line { font-size: 20px; }
+    .copy-mode .side .big-btn { min-height: 48px; padding-block: 6px; }
+}
+@media (max-width: 640px) {
+    .copy-mode .write-wrap { grid-template-columns: minmax(0, 1fr) minmax(118px, 36%); --model-size: min(100%, clamp(136px, calc(48dvh - 180px), 260px)); }
+    .copy-mode .side:first-child { justify-self: center; gap: 4px; }
+    .copy-mode .pic.small { width: 46px; }
+    .copy-mode .write-box { justify-self: center; width: min(100%, max(166px, calc(100dvh - 318px - var(--model-size)))); }
+    .copy-mode.two-digits .write-box { width: min(100%, max(280px, calc((100dvh - 400px) * 2))); }
+    .copy-mode .steps .pill:not(.on) { display: none; }
+}
+@media (min-width: 500px) and (max-width: 640px) and (max-height: 480px) {
+    .copy-mode .write-wrap { grid-template-columns: 4fr 5fr 118px; --model-size: min(100%, max(125px, calc(100dvh - 220px))); }
+    .copy-mode .write-wrap > .side:last-child { grid-column: 3; }
+    .copy-mode .write-box, .copy-mode.two-digits .write-box { grid-column: 2; grid-row: 1; width: min(100%, max(150px, calc(100dvh - 160px))); }
+    .copy-mode .side .big-btn { min-height: 44px; padding-block: 4px; }
+    .copy-mode .word-line { font-size: 18px; }
+}
